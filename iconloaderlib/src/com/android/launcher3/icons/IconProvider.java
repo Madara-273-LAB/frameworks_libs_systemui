@@ -213,7 +213,7 @@ public class IconProvider implements ResourceBasedOverride {
                 Drawable drawable = resources.getDrawableForDensity(id, iconDpi, null /* theme */);
                 if (ATLEAST_T && drawable instanceof AdaptiveIconDrawable && td != null) {
                     AdaptiveIconDrawable aid = (AdaptiveIconDrawable) drawable;
-                    if ("array".equals(td.mResources.getResourceTypeName(td.mResID))) {
+                    if ("array".equals(td.getResourceType())) {
                         TypedArray ta = td.mResources.obtainTypedArray(td.mResID);
                         int monoId = ta.getResourceId(IconProvider.getDay(), ID_NULL);
                         ta.recycle();
@@ -313,11 +313,32 @@ public class IconProvider implements ResourceBasedOverride {
             mContext = context;
         }
 
-        Drawable loadPaddedDrawable() {
-            if (!"drawable".equals(mResources.getResourceTypeName(mResID))) {
+        /**
+         * Returns the type of the themed icon resource, or null if it no longer exists. The icon
+         * map can come from another package, which may be updated while the map is in use.
+         */
+        @Nullable
+        String getResourceType() {
+            try {
+                return mResources.getResourceTypeName(mResID);
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Themed icon #" + Integer.toHexString(mResID) + " is gone");
                 return null;
             }
-            Drawable d = mResources.getDrawable(mResID).mutate();
+        }
+
+        @Nullable
+        Drawable loadPaddedDrawable() {
+            if (!"drawable".equals(getResourceType())) {
+                return null;
+            }
+            Drawable d;
+            try {
+                d = mResources.getDrawable(mResID).mutate();
+            } catch (Resources.NotFoundException e) {
+                Log.w(TAG, "Unable to load themed icon #" + Integer.toHexString(mResID), e);
+                return null;
+            }
             d = new InsetDrawable(d, .2f);
             float inset = getExtraInsetFraction() / (1 + 2 * getExtraInsetFraction());
             Drawable fg = new InsetDrawable(d, inset);
